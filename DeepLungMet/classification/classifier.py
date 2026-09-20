@@ -67,12 +67,12 @@ class MetastasisClassifier:
             raise ValueError(f"label index is empty: {path}")
         return labels
 
-    def _input_tensor(self, image, boxes):
+    def _input_tensor(self, image, centers):
         arrays = []
-        for box in boxes:
+        for center in centers:
             crop = centered_patch(
                 image,
-                center=box[1:4],
+                center=center,
                 spacing=self.spacing,
                 size=self.crop_size,
                 default_value=float(self.normalizer.get("mean", -600.0)),
@@ -83,6 +83,42 @@ class MetastasisClassifier:
             np.ascontiguousarray(np.stack(arrays, axis=0)[:, np.newaxis])
         )
 
+    def _probabilities(self, image, centers):
+        inputs = self._input_tensor(image, centers)
+        probabilities = []
+        with torch.inference_mode():
+            for start in range(0, len(inputs), self.batch_size):
+                batch = inputs[start : start + self.batch_size].to(
+                    self.device,
+                    dtype=torch.float32,
+                )
+                probabilities.append(self.network(batch).detach().cpu().numpy())
+        return np.concatenate(probabilities, axis=0)
+
+    def _classification(self, class_probabilities):
+        predicted_index = int(np.argmax(class_probabilities))
+        return {
+            "metastatic_probability": float(
+                class_probabilities[self.metastatic_index]
+            ),
+            "predicted_class": self.labels[predicted_index],
+        }
+
+    def predict_centers(self, image, centers):
+        """Classify nodules given by physical (x, y, z) centers, e.g. from a CSV."""
+        image = read_image(image)
+        centers = np.asarray(centers, dtype=np.float64)
+        if centers.size == 0:
+            return []
+        if centers.ndim != 2 or centers.shape[1] != 3:
+            raise ValueError("centers must have shape (N, 3)")
+
+        probabilities = self._probabilities(image, centers)
+        return [
+            self._classification(class_probabilities)
+            for class_probabilities in probabilities
+        ]
+
     def predict(self, image, boxes):
         """Return one result dictionary for each detector box."""
         image = read_image(image)
@@ -92,27 +128,14 @@ class MetastasisClassifier:
         if boxes.ndim != 2 or boxes.shape[1] != 7:
             raise ValueError("boxes must have shape (N, 7)")
 
-        inputs = self._input_tensor(image, boxes)
-        probabilities = []
-        with torch.inference_mode():
-            for start in range(0, len(inputs), self.batch_size):
-                batch = inputs[start : start + self.batch_size].to(
-                    self.device,
-                    dtype=torch.float32,
-                )
-                probabilities.append(self.network(batch).detach().cpu().numpy())
-        probabilities = np.concatenate(probabilities, axis=0)
+        probabilities = self._probabilities(image, boxes[:, 1:4])
 
         results = []
         for box, class_probabilities in zip(boxes, probabilities):
-            predicted_index = int(np.argmax(class_probabilities))
             results.append(
                 {
                     "detection_probability": float(box[0]),
-                    "metastatic_probability": float(
-                        class_probabilities[self.metastatic_index]
-                    ),
-                    "predicted_class": self.labels[predicted_index],
+                    **self._classification(class_probabilities),
                     "x": float(box[1]),
                     "y": float(box[2]),
                     "z": float(box[3]),

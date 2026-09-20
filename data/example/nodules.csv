@@ -1,0 +1,14 @@
+image_path,prediction_index,x,y,z,width,height,depth,density_type,Label,Primary tumor
+case_0001/std_1.0_11.nii.gz,1,-84.7567786,131.712715,-283.6139054,13.58110237,15.16146851,12.93560791,solid_nodule,metastatic,Hepatocellular carcinoma
+case_0001/std_1.0_11.nii.gz,2,-91.63596612,150.511422,-190.7785518,9.766919136,10.90723228,11.50644302,solid_nodule,metastatic,Hepatocellular carcinoma
+case_0001/std_1.0_11.nii.gz,3,74.35004973,106.8151743,-186.3787546,10.09799576,10.65274429,9.947887421,solid_nodule,metastatic,Hepatocellular carcinoma
+case_0001/std_1.0_11.nii.gz,4,70.5129253,196.9071406,-158.042044,3.090301275,3.360380411,3.711000204,solid_nodule,non_metastatic,Hepatocellular carcinoma
+case_0002/std_1.0_9.nii.gz,1,-80.70382524,-175.6340851,-741.8532982,10.28900814,10.62418079,11.50776577,solid_nodule,metastatic,Nasopharyngeal carcinoma
+case_0002/std_1.0_9.nii.gz,2,-29.86117095,-73.57767326,-723.1324564,5.011053085,5.127417088,5.739443779,solid_nodule,metastatic,Nasopharyngeal carcinoma
+case_0002/std_1.0_9.nii.gz,3,-79.31096458,-133.2556383,-691.6965392,6.082323551,6.131445408,6.186729431,solid_nodule,metastatic,Nasopharyngeal carcinoma
+case_0002/std_1.0_9.nii.gz,4,99.05592617,-150.2664692,-642.365002,4.90558672,5.385044575,5.813785553,solid_nodule,metastatic,Nasopharyngeal carcinoma
+case_0002/std_1.0_9.nii.gz,5,-21.21574503,-178.8587415,-614.8009019,3.849132061,3.943321228,4.128140926,solid_nodule,metastatic,Nasopharyngeal carcinoma
+case_0002/std_1.0_9.nii.gz,6,-67.76312187,-153.4990664,-580.0582303,3.039795876,3.062067032,3.644823313,solid_nodule,metastatic,Nasopharyngeal carcinoma
+case_0002/std_1.0_9.nii.gz,7,109.633095,-144.7953244,-733.7441332,3.111448288,3.242739201,3.546364307,solid_nodule,non_metastatic,Nasopharyngeal carcinoma
+case_0002/std_1.0_9.nii.gz,8,94.8921999,-100.2247226,-733.1851547,3.553354502,4.05689621,3.6352005,solid_nodule,non_metastatic,Nasopharyngeal carcinoma
+case_0002/std_1.0_9.nii.gz,9,-74.1457184,-164.5074084,-595.3340064,5.001431942,6.049849033,4.638393402,solid_nodule,non_metastatic,Nasopharyngeal carcinoma

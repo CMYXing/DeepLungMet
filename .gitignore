@@ -23,8 +23,9 @@ outputs/
 
 # Local-only research material
 backup/
-data/
-models/
+docs/
+DATA_CARD.md
+MODEL_CARD.md
 AGENTS.md
 
 # Editors

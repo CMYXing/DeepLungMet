@@ -1,72 +1,89 @@
-"""Notebook-friendly visualization of pipeline predictions."""
+"""Notebook-friendly visualization of per-nodule metastasis predictions."""
 
 from __future__ import annotations
 
 import math
+import textwrap
 
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
-import numpy as np
 import SimpleITK as sitk
 
+from DeepLungMet.detection.preprocessing import read_image, resample_patch
 
-def show_predictions(
-    image_path,
-    results,
+
+DISPLAY_FIELDS = ("Primary tumor", "density_type", "Label", "predicted_class")
+
+
+def show_nodules(
+    image,
+    nodules,
     *,
-    max_nodules: int = 6,
+    columns: int = 2,
+    field_of_view_mm: float = 60.0,
+    pixel_mm: float = 0.5,
     window=(-1000.0, 400.0),
-    box_scale: float = 2.0,
+    box_scale: float = 1.5,
 ):
-    if box_scale <= 0:
-        raise ValueError("box_scale must be positive")
+    """Show one axial panel per nodule, titled with ``DISPLAY_FIELDS`` only.
 
-    image = sitk.ReadImage(str(image_path), sitk.sitkFloat32)
-    array = sitk.GetArrayFromImage(image)
-    selected = sorted(
-        results,
-        key=lambda item: float(item["detection_probability"]),
-        reverse=True,
-    )[:max_nodules]
-    if not selected:
-        figure, axis = plt.subplots(figsize=(7, 7))
-        axis.imshow(array[array.shape[0] // 2], cmap="gray", vmin=window[0], vmax=window[1])
-        axis.set_title("No candidates passed the configured thresholds")
-        axis.axis("off")
-        return figure
+    Each nodule is a mapping with physical ``x``, ``y``, ``z``, ``width`` and
+    ``height`` in millimetres plus the display fields.
+    """
+    if columns <= 0 or field_of_view_mm <= 0 or pixel_mm <= 0 or box_scale <= 0:
+        raise ValueError("columns, field of view, pixel size and box scale must be positive")
 
-    columns = min(3, len(selected))
-    rows = math.ceil(len(selected) / columns)
-    figure, axes = plt.subplots(rows, columns, figsize=(5 * columns, 5 * rows))
-    axes = np.atleast_1d(axes).ravel()
-    for axis, result in zip(axes, selected):
-        center = image.TransformPhysicalPointToContinuousIndex(
-            tuple(float(result[key]) for key in ("x", "y", "z"))
+    image = read_image(image)
+    size = int(round(field_of_view_mm / pixel_mm))
+    half = size * pixel_mm / 2.0
+    rows = max(math.ceil(len(nodules) / columns), 1)
+    figure, axes = plt.subplots(
+        rows,
+        columns,
+        figsize=(6.0 * columns, 7.6 * rows),
+        squeeze=False,
+    )
+    axes = axes.ravel()
+    for axis, nodule in zip(axes, nodules):
+        x, y, z = (float(nodule[key]) for key in ("x", "y", "z"))
+        # One axial plane through the nodule center, resampled to patient axes.
+        plane = resample_patch(
+            image,
+            (x - half, y - half, z),
+            (pixel_mm, pixel_mm, 1.0),
+            (size, size, 1),
+            default_value=window[0],
         )
-        size = np.asarray(
-            tuple(float(result[key]) for key in ("width", "height", "depth")),
-            dtype=np.float64,
-        ) / np.asarray(image.GetSpacing(), dtype=np.float64) * box_scale
-        z_index = int(np.clip(round(center[2]), 0, array.shape[0] - 1))
-        axis.imshow(array[z_index], cmap="gray", vmin=window[0], vmax=window[1])
-        color = "tab:red" if result["predicted_class"] == "metastatic" else "tab:cyan"
+        axis.imshow(
+            sitk.GetArrayViewFromImage(plane)[0],
+            cmap="gray",
+            vmin=window[0],
+            vmax=window[1],
+            extent=(-half, half, half, -half),
+        )
+        width = float(nodule["width"]) * box_scale
+        height = float(nodule["height"]) * box_scale
+        color = "tab:red" if nodule["predicted_class"] == "metastatic" else "tab:cyan"
         axis.add_patch(
             Rectangle(
-                (center[0] - size[0] / 2.0, center[1] - size[1] / 2.0),
-                size[0],
-                size[1],
+                (-width / 2.0, -height / 2.0),
+                width,
+                height,
                 fill=False,
                 edgecolor=color,
                 linewidth=2,
             )
         )
         axis.set_title(
-            f"{result['predicted_class']}\n"
-            f"det={float(result['detection_probability']):.3f}, "
-            f"met={float(result['metastatic_probability']):.3f}"
+            "\n".join(
+                textwrap.fill(f"{field}: {nodule[field]}", width=40)
+                for field in DISPLAY_FIELDS
+            ),
+            fontsize=16,
+            loc="left",
         )
         axis.axis("off")
-    for axis in axes[len(selected) :]:
+    for axis in axes[len(nodules) :]:
         axis.axis("off")
     figure.tight_layout()
     return figure
